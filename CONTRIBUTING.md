@@ -6,7 +6,7 @@ Thank you for helping improve this offline SKU/QR workflow tool.
 
 1. Read [README.md](README.md) (Vietnamese) or [README.en.md](README.en.md) (English).
 2. Create an isolated virtual environment and install `requirements-dev.txt`.
-3. Run `python -m pytest -q` before and after making a change.
+3. Run `python -m ruff check app.py tests`, `python -m ruff format --check app.py tests` and `python -m pytest -q`.
 4. Submit a focused pull request that explains the problem, your changes, and test results.
 
 ## Code guidelines

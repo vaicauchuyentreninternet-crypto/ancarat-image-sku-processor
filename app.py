@@ -21,7 +21,8 @@ import numpy as np
 
 try:
     # Gói pyzbar cho Windows có sẵn thư viện ZBar trong wheel.
-    from pyzbar.pyzbar import decode as zbar_decode, ZBarSymbol
+    from pyzbar.pyzbar import ZBarSymbol
+    from pyzbar.pyzbar import decode as zbar_decode
 except (ImportError, OSError):
     zbar_decode = None
     ZBarSymbol = None
@@ -31,8 +32,20 @@ PORT = 5050
 APP_VERSION = "3.0.1"  # GitHub release: original V3 + local HTTP protections and tests.
 SUPPORTED_IMAGES = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}
 UNSUPPORTED_IMAGES = {
-    ".gif", ".heic", ".heif", ".avif", ".raw", ".cr2", ".nef",
-    ".dng", ".psd", ".svg", ".jp2", ".jfif", ".arw", ".raf",
+    ".gif",
+    ".heic",
+    ".heif",
+    ".avif",
+    ".raw",
+    ".cr2",
+    ".nef",
+    ".dng",
+    ".psd",
+    ".svg",
+    ".jp2",
+    ".jfif",
+    ".arw",
+    ".raf",
 }
 MANIFEST_NAME = ".sku_processor_manifest.json"
 QR_TXT_NAME = "du_lieu_qr.txt"
@@ -69,8 +82,10 @@ PROCESS_LOCK = threading.Lock()
 
 def natural_key(value):
     """Sắp xếp tên theo thứ tự tự nhiên: 1, 2, 10 thay vì 1, 10, 2."""
-    return [int(part) if part.isdigit() else part.casefold()
-            for part in re.split(r"(\d+)", str(value))]
+    return [
+        int(part) if part.isdigit() else part.casefold()
+        for part in re.split(r"(\d+)", str(value))
+    ]
 
 
 def valid_sku(value):
@@ -102,8 +117,9 @@ def ignored_prefixes(raw):
             continue
         if not re.fullmatch(r"[A-Z0-9][A-Z0-9._-]{0,31}", prefix):
             raise ValueError(
-                "Tiền tố không hợp lệ: " + repr(prefix) +
-                ". Chỉ dùng chữ, số, dấu chấm, gạch ngang, gạch dưới (tối đa 32 ký tự)."
+                "Tiền tố không hợp lệ: "
+                + repr(prefix)
+                + ". Chỉ dùng chữ, số, dấu chấm, gạch ngang, gạch dưới (tối đa 32 ký tự)."
             )
         if prefix not in prefixes:
             prefixes.append(prefix)
@@ -200,8 +216,11 @@ def decode_rectified_qr(image, corners, detector):
         target = np.float32([[0, 0], [size, 0], [size, size], [0, size]])
         transform = cv2.getPerspectiveTransform(points, target)
         square = cv2.warpPerspective(
-            image, transform, (size, size),
-            flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT,
+            image,
+            transform,
+            (size, size),
+            flags=cv2.INTER_LINEAR,
+            borderMode=cv2.BORDER_CONSTANT,
             borderValue=(255, 255, 255),
         )
         gray = cv2.cvtColor(square, cv2.COLOR_BGR2GRAY)
@@ -293,7 +312,12 @@ def read_qr(path, detector, advanced=True):
 
 def qr_escape(value):
     """Mỗi QR vẫn ở đúng một dòng và không phá dấu | phân tách."""
-    return value.replace("\\", "\\\\").replace("|", "\\|").replace("\r", "\\r").replace("\n", "\\n")
+    return (
+        value.replace("\\", "\\\\")
+        .replace("|", "\\|")
+        .replace("\r", "\\r")
+        .replace("\n", "\\n")
+    )
 
 
 def atomic_write(path, text, encoding="utf-8"):
@@ -301,8 +325,13 @@ def atomic_write(path, text, encoding="utf-8"):
     temporary = None
     try:
         with tempfile.NamedTemporaryFile(
-            mode="w", encoding=encoding, newline="\n", delete=False,
-            dir=str(path.parent), prefix=".sku_tmp_", suffix=".tmp",
+            mode="w",
+            encoding=encoding,
+            newline="\n",
+            delete=False,
+            dir=str(path.parent),
+            prefix=".sku_tmp_",
+            suffix=".tmp",
         ) as handle:
             temporary = Path(handle.name)
             handle.write(text)
@@ -318,21 +347,29 @@ def load_manifest(folder):
         return {"version": 1, "groups": {}}
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
-        if (value.get("version") != 1 or not isinstance(value.get("groups"), dict)):
+        if value.get("version") != 1 or not isinstance(value.get("groups"), dict):
             raise ValueError("Cấu trúc manifest không đúng")
         for group_path, group in value["groups"].items():
-            if (not isinstance(group_path, str) or not isinstance(group, dict)
-                    or not isinstance(group.get("sku"), str)
-                    or not isinstance(group.get("qr", ""), str)
-                    or not isinstance(group.get("files"), dict)):
+            if (
+                not isinstance(group_path, str)
+                or not isinstance(group, dict)
+                or not isinstance(group.get("sku"), str)
+                or not isinstance(group.get("qr", ""), str)
+                or not isinstance(group.get("files"), dict)
+            ):
                 raise ValueError("Có một nhóm dữ liệu manifest không hợp lệ")
             for original_name, item in group["files"].items():
-                if (not isinstance(original_name, str) or not isinstance(item, dict)
-                        or not isinstance(item.get("dest"), str)
-                        or Path(item["dest"]).name != item["dest"]
-                        or not isinstance(item.get("size"), int)
-                        or not isinstance(item.get("mtime_ns"), int)):
-                    raise ValueError("Có tên hoặc thông tin file trong manifest không hợp lệ")
+                if (
+                    not isinstance(original_name, str)
+                    or not isinstance(item, dict)
+                    or not isinstance(item.get("dest"), str)
+                    or Path(item["dest"]).name != item["dest"]
+                    or not isinstance(item.get("size"), int)
+                    or not isinstance(item.get("mtime_ns"), int)
+                ):
+                    raise ValueError(
+                        "Có tên hoặc thông tin file trong manifest không hợp lệ"
+                    )
         return value
     except (OSError, ValueError, AttributeError) as error:
         raise ValueError(
@@ -364,7 +401,9 @@ def sync_qr_txt(folder, manifest):
 
     # Tránh giữ dòng dữ liệu QR cũ nếu đổi quy tắc quét lại cùng một SKU.
     # Giữ nguyên các dòng của SKU không nằm trong manifest (không xoá dữ liệu ngoài ứng dụng).
-    active_skus = {entry["sku"] for entry in manifest["groups"].values() if entry.get("sku")}
+    active_skus = {
+        entry["sku"] for entry in manifest["groups"].values() if entry.get("sku")
+    }
     remaining = Counter(desired)
     merged = []
     for line in lines:
@@ -381,7 +420,11 @@ def sync_qr_txt(folder, manifest):
 
     new_text = "\n".join(merged) + ("\n" if merged else "")
     # Cũng chuẩn hóa sang UTF-8 có BOM nếu file cũ chưa có BOM.
-    if not path.exists() or old != new_text or not path.read_bytes().startswith(b"\xef\xbb\xbf"):
+    if (
+        not path.exists()
+        or old != new_text
+        or not path.read_bytes().startswith(b"\xef\xbb\xbf")
+    ):
         atomic_write(path, new_text, encoding="utf-8-sig")
 
 
@@ -405,19 +448,30 @@ def exclusive_copy(source, destination):
 
 def leaf_groups(root, traversal_errors):
     """Chỉ duyệt thư mục lá, không phân tích tên thư mục tháng/ngày."""
-    def on_error(error):
-        traversal_errors.append({
-            "folder": str(getattr(error, "filename", root)),
-            "reason": "Không truy cập được thư mục: " + str(error),
-        })
 
-    for folder, dirs, files in os.walk(root, topdown=True, onerror=on_error, followlinks=False):
-        dirs[:] = sorted((name for name in dirs if not (Path(folder) / name).is_symlink()),
-                         key=natural_key)
+    def on_error(error):
+        traversal_errors.append(
+            {
+                "folder": str(getattr(error, "filename", root)),
+                "reason": "Không truy cập được thư mục: " + str(error),
+            }
+        )
+
+    for folder, dirs, files in os.walk(
+        root, topdown=True, onerror=on_error, followlinks=False
+    ):
+        dirs[:] = sorted(
+            (name for name in dirs if not (Path(folder) / name).is_symlink()),
+            key=natural_key,
+        )
         if dirs:
             continue
         images = sorted(
-            (Path(folder) / name for name in files if Path(name).suffix.lower() in SUPPORTED_IMAGES),
+            (
+                Path(folder) / name
+                for name in files
+                if Path(name).suffix.lower() in SUPPORTED_IMAGES
+            ),
             key=lambda path: natural_key(path.name),
         )
         unsupported = sorted(
@@ -447,7 +501,9 @@ def summary_error(result, folder, reason):
     result["errors"].append({"folder": str(folder), "reason": reason})
 
 
-def process_folders(source_string, destination_string, skip_filename_prefixes=None, advanced_qr=True):
+def process_folders(
+    source_string, destination_string, skip_filename_prefixes=None, advanced_qr=True
+):
     """Xử lý ảnh; tiền tố trong ô cấu hình không được xem là SKU từ tên file."""
     skip_prefixes = ignored_prefixes(skip_filename_prefixes)
     if not isinstance(advanced_qr, bool):
@@ -463,9 +519,13 @@ def process_folders(source_string, destination_string, skip_filename_prefixes=No
     source = Path(os.path.expandvars(original_source)).expanduser().resolve()
     destination = Path(os.path.expandvars(original_destination)).expanduser().resolve()
     if not source.is_dir():
-        raise ValueError("Thư mục nguồn không tồn tại hoặc không thể truy cập: " + str(source))
+        raise ValueError(
+            "Thư mục nguồn không tồn tại hoặc không thể truy cập: " + str(source)
+        )
     if destination == source or source in destination.parents:
-        raise ValueError("Thư mục đích phải nằm ngoài thư mục nguồn để không quét lặp ảnh.")
+        raise ValueError(
+            "Thư mục đích phải nằm ngoài thư mục nguồn để không quét lặp ảnh."
+        )
     if destination.exists() and not destination.is_dir():
         raise ValueError("Đường dẫn đích đang trỏ đến một file, không phải thư mục.")
     try:
@@ -480,12 +540,20 @@ def process_folders(source_string, destination_string, skip_filename_prefixes=No
         try:
             txt_path.read_text(encoding="utf-8-sig")
         except (OSError, UnicodeError) as error:
-            raise ValueError("Không đọc được " + QR_TXT_NAME + ": " + str(error)) from error
+            raise ValueError(
+                "Không đọc được " + QR_TXT_NAME + ": " + str(error)
+            ) from error
 
     result = {
-        "total_groups": 0, "successful_groups": 0, "copied_images": 0,
-        "filename_groups": 0, "qr_groups": 0, "error_groups": 0,
-        "skipped_images": 0, "errors": [], "output": str(destination),
+        "total_groups": 0,
+        "successful_groups": 0,
+        "copied_images": 0,
+        "filename_groups": 0,
+        "qr_groups": 0,
+        "error_groups": 0,
+        "skipped_images": 0,
+        "errors": [],
+        "output": str(destination),
     }
     # Chỉ duyệt danh sách file đầu ra một lần để tốc độ không giảm khi ảnh nhiều.
     existing_names = set()
@@ -510,7 +578,11 @@ def process_folders(source_string, destination_string, skip_filename_prefixes=No
         folder_key = str(folder.resolve()).casefold()
 
         if unsupported:
-            summary_error(result, folder, "Định dạng ảnh chưa hỗ trợ: " + ", ".join(unsupported[:12]))
+            summary_error(
+                result,
+                folder,
+                "Định dạng ảnh chưa hỗ trợ: " + ", ".join(unsupported[:12]),
+            )
             continue
         if not images:
             continue
@@ -518,24 +590,41 @@ def process_folders(source_string, destination_string, skip_filename_prefixes=No
         try:
             current = {path.name: file_metadata(path) for path in images}
         except OSError as error:
-            summary_error(result, folder, "Không đọc được thông tin file ảnh: " + str(error))
+            summary_error(
+                result, folder, "Không đọc được thông tin file ảnh: " + str(error)
+            )
             continue
 
         previous = manifest["groups"].get(folder_key)
         if previous is not None and not isinstance(previous.get("files"), dict):
-            summary_error(result, folder, "Manifest chứa thông tin nhóm ảnh không hợp lệ.")
+            summary_error(
+                result, folder, "Manifest chứa thông tin nhóm ảnh không hợp lệ."
+            )
             continue
 
         # Lượt chạy lại: nhóm không đổi, không cần giải mã QR hay copy bất kỳ ảnh nào.
-        if previous and previous.get("ignored_filename_prefixes") == rule_snapshot and all(
-            previous["files"].get(path.name, {}).get("size") == current[path.name]["size"]
-            and previous["files"].get(path.name, {}).get("mtime_ns") == current[path.name]["mtime_ns"]
-            and exported_file_present(destination, previous["files"].get(path.name, {}))
-            for path in images
-        ) and len(previous["files"]) == len(images):
+        if (
+            previous
+            and previous.get("ignored_filename_prefixes") == rule_snapshot
+            and all(
+                previous["files"].get(path.name, {}).get("size")
+                == current[path.name]["size"]
+                and previous["files"].get(path.name, {}).get("mtime_ns")
+                == current[path.name]["mtime_ns"]
+                and exported_file_present(
+                    destination, previous["files"].get(path.name, {})
+                )
+                for path in images
+            )
+            and len(previous["files"]) == len(images)
+        ):
             result["successful_groups"] += 1
             result["skipped_images"] += len(images)
-            result["filename_groups" if previous.get("source") == "filename" else "qr_groups"] += 1
+            result[
+                "filename_groups"
+                if previous.get("source") == "filename"
+                else "qr_groups"
+            ] += 1
             continue
 
         candidates = set()
@@ -544,7 +633,11 @@ def process_folders(source_string, destination_string, skip_filename_prefixes=No
             if extracted:
                 candidates.add(extracted[0])
         if len(candidates) > 1:
-            summary_error(result, folder, "Phát hiện nhiều SKU xung đột: " + ", ".join(sorted(candidates)))
+            summary_error(
+                result,
+                folder,
+                "Phát hiện nhiều SKU xung đột: " + ", ".join(sorted(candidates)),
+            )
             continue
 
         qr_raw, method = "", "filename"
@@ -557,7 +650,9 @@ def process_folders(source_string, destination_string, skip_filename_prefixes=No
                 detector = cv2.QRCodeDetector()
             invalid_images, found_qr_but_invalid, seen_undecoded = [], False, False
             for image in images:
-                decoded, read_error, saw_qr = read_qr(image, detector, advanced=advanced_qr)
+                decoded, read_error, saw_qr = read_qr(
+                    image, detector, advanced=advanced_qr
+                )
                 if read_error:
                     invalid_images.append(image.name)
                 if saw_qr and not decoded:
@@ -576,16 +671,24 @@ def process_folders(source_string, destination_string, skip_filename_prefixes=No
                 else:
                     reason = "Không phát hiện QR đọc được hoặc tên ảnh có SKU hợp lệ."
                 if advanced_qr and zbar_decode is None:
-                    reason += " Chưa có bộ giải mã pyzbar/ZBar; cần cài đủ requirements.txt."
+                    reason += (
+                        " Chưa có bộ giải mã pyzbar/ZBar; cần cài đủ requirements.txt."
+                    )
                 if invalid_images:
                     reason += " Ảnh không mở được: " + ", ".join(invalid_images[:5])
                 summary_error(result, folder, reason)
                 continue
 
         if previous and previous.get("sku") != sku:
-            summary_error(result, folder, "SKU của nhóm đã xuất trước đây là " + str(previous.get("sku")) +
-                          ", nhưng quy tắc hiện tại xác định " + sku +
-                          ". Để không ghi đè ảnh cũ, hãy chọn thư mục đích mới cho lần xuất đúng.")
+            summary_error(
+                result,
+                folder,
+                "SKU của nhóm đã xuất trước đây là "
+                + str(previous.get("sku"))
+                + ", nhưng quy tắc hiện tại xác định "
+                + sku
+                + ". Để không ghi đè ảnh cũ, hãy chọn thư mục đích mới cho lần xuất đúng.",
+            )
             continue
 
         previous_files = previous["files"] if previous else {}
@@ -594,14 +697,21 @@ def process_folders(source_string, destination_string, skip_filename_prefixes=No
             old = previous_files.get(image.name)
             if not old:
                 continue
-            if (old.get("size") != current[image.name]["size"]
-                    or old.get("mtime_ns") != current[image.name]["mtime_ns"]):
+            if (
+                old.get("size") != current[image.name]["size"]
+                or old.get("mtime_ns") != current[image.name]["mtime_ns"]
+            ):
                 changed.append(image.name + " (đã sửa)")
             elif not exported_file_present(destination, old):
                 changed.append(image.name + " (thiếu bản xuất cũ)")
         if changed:
-            summary_error(result, folder, "Ảnh đã xuất có thay đổi: " + ", ".join(changed[:6]) +
-                          ". Không xuất trùng hoặc ghi đè; hãy đổi tên ảnh nguồn nếu muốn lưu phiên bản mới.")
+            summary_error(
+                result,
+                folder,
+                "Ảnh đã xuất có thay đổi: "
+                + ", ".join(changed[:6])
+                + ". Không xuất trùng hoặc ghi đè; hãy đổi tên ảnh nguồn nếu muốn lưu phiên bản mới.",
+            )
             continue
 
         new_images = [image for image in images if image.name not in previous_files]
@@ -621,7 +731,8 @@ def process_folders(source_string, destination_string, skip_filename_prefixes=No
                 exclusive_copy(image, target)
                 allocated.append(filename)
                 new_entries[image.name] = {
-                    **current[image.name], "dest": filename,
+                    **current[image.name],
+                    "dest": filename,
                 }
 
             old_entry = manifest["groups"].get(folder_key)
@@ -663,240 +774,18 @@ def process_folders(source_string, destination_string, skip_filename_prefixes=No
     try:
         sync_qr_txt(destination, manifest)
     except (OSError, ValueError, UnicodeError) as error:
-        result["errors"].append({
-            "folder": str(destination / QR_TXT_NAME),
-            "reason": "Không lưu được file TXT: " + str(error) + ". Có thể chạy lại để thử đồng bộ.",
-        })
+        result["errors"].append(
+            {
+                "folder": str(destination / QR_TXT_NAME),
+                "reason": "Không lưu được file TXT: "
+                + str(error)
+                + ". Có thể chạy lại để thử đồng bộ.",
+            }
+        )
     return result
 
 
-PAGE = r"""<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ANCARAT – IMAGE SKU PROCESSOR</title>
-  <style>
-    :root { --wine: #7A0019; --ruby: #A00024; --cream: #F9F4EB; --gold: #D3AC64;
-            --ink: #292529; --muted: #777178; --line: #E8E3E3; --green: #1F704E; }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
-           background: #F7F6F4; color: var(--ink); line-height: 1.5; }
-    .topline { height: 5px; background: linear-gradient(90deg, var(--wine), var(--ruby), var(--gold)); }
-    .page { max-width: 900px; margin: 0 auto; padding: 44px 20px 70px; }
-    .brand { color: var(--wine); font-size: 13px; font-weight: 800; letter-spacing: .23em; margin-bottom: 10px; }
-    h1 { font-size: clamp(27px, 5vw, 35px); letter-spacing: -.04em; line-height: 1.2;
-         margin: 0 0 9px; font-weight: 750; }
-    .subtitle { margin: 0 0 30px; color: var(--muted); font-size: 15px; }
-    .panel { background: white; border: 1px solid var(--line); border-radius: 17px;
-             box-shadow: 0 12px 36px rgba(44, 26, 31, .035); padding: 31px; }
-    .panel-title { font-size: 17px; font-weight: 750; margin: 0 0 23px; }
-    .field { margin-bottom: 23px; }
-    label { display: block; font-size: 14px; font-weight: 690; margin-bottom: 8px; }
-    label .num, .opt-title .num { display: inline-grid; place-items: center; background: var(--cream); color: var(--wine);
-                 width: 24px; height: 24px; border-radius: 7px; font-size: 12px; margin-right: 8px; }
-    input { width: 100%; height: 49px; border-radius: 10px; border: 1px solid #DCD7D8;
-            padding: 0 14px; outline: none; font-family: Consolas, "Segoe UI", monospace; font-size: 14px;
-            background: #FEFDFD; color: #393238; transition: border-color .15s, box-shadow .15s; }
-    input:focus { border-color: var(--wine); box-shadow: 0 0 0 3px rgba(122, 0, 25, .09); }
-    input::placeholder { color: #A19CA0; }
-    .hint { color: var(--muted); font-size: 12px; margin: 7px 0 0; }
-    .rule-label { display: inline-flex; align-items: center; gap: 7px; }
-    .opt-title { display:block; font-size:14px; font-weight:690; margin-bottom:8px; }
-    .option { display:flex; gap:12px; align-items:center; border:1px solid var(--line);
-              padding:14px; border-radius:10px; background:#FEFDFD; cursor:pointer; }
-    .option input[type="checkbox"] { flex:0 0 19px; width:19px; height:19px; margin:0;
-                     accent-color: var(--wine); box-shadow:none; }
-    .option span { font-size:13px; font-weight:500; }
-    .option strong { color:var(--wine); font-weight:750; }
-    .rule-tag { display: inline-flex; background: #F4E6E7; color: var(--wine); border-radius: 5px;
-                font-size: 10px; padding: 3px 6px; font-weight: 750; letter-spacing: .04em; }
-    .action { width: 100%; min-height: 52px; margin-top: 5px; border: none; border-radius: 10px;
-              background: var(--wine); color: white; font-size: 14px; letter-spacing: .025em;
-              font-weight: 750; cursor: pointer; transition: background .16s, transform .16s; }
-    .action:not(:disabled):hover { background: var(--ruby); transform: translateY(-1px); }
-    .action:disabled { opacity: .76; cursor: wait; }
-    .spin { display: none; vertical-align: -3px; width: 15px; height: 15px;
-            margin-right: 10px; border: 2px solid #F4DCE2; border-top-color: white;
-            border-radius: 50%; animation: turn .7s linear infinite; }
-    .busy .spin { display: inline-block; }
-    @keyframes turn { to { transform: rotate(360deg); } }
-    .safety { margin-top: 17px; border-radius: 10px; background: var(--cream); padding: 12px 15px;
-              color: #625647; font-size: 13px; }
-    .result { margin-top: 25px; display: none; }
-    .result.visible { display: block; }
-    .result-heading { display: flex; gap: 12px; align-items: baseline; justify-content: space-between;
-                      margin: 0 0 16px; flex-wrap: wrap; }
-    .result-heading h2 { font-size: 19px; margin: 0; }
-    .result-heading small { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-    .stats { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
-    .stat { border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 18px 17px; }
-    .stat-number { font-size: 29px; font-weight: 770; font-variant-numeric: tabular-nums;
-                   line-height: 1.15; color: var(--wine); }
-    .stat-title { font-size: 12px; color: var(--muted); margin-top: 7px; }
-    .message { margin: 0 0 14px; padding: 12px 15px; border-radius: 10px;
-               font-size: 13px; background: #EEF7F1; color: var(--green); }
-    .message.problem { background: #FFF1F0; color: #A12222; }
-    .errorbox { margin-top: 19px; border-radius: 13px; background: #fff;
-                border: 1px solid var(--line); padding: 21px; }
-    .errorbox h3 { margin: 0 0 12px; font-size: 15px; }
-    .errorbox ul { list-style: none; padding: 0; margin: 0; max-height: 380px; overflow: auto; }
-    .errorbox li { padding: 12px 0; border-top: 1px solid #EFECEC; font-size: 12px; }
-    .errorbox .path { font-family: Consolas, monospace; color: var(--ink); overflow-wrap: anywhere; }
-    .errorbox .why { margin-top: 4px; color: #A12222; overflow-wrap: anywhere; }
-    footer { color: #938D90; text-align: center; font-size: 12px; margin-top: 26px; }
-    @media (max-width: 600px) { .page { padding-top: 30px; } .panel { padding: 23px 18px; }
-             .stats { grid-template-columns: repeat(2, minmax(0,1fr)); }
-             .stat { padding: 15px 13px; } .stat-number { font-size: 25px; } }
-  </style>
-</head>
-<body>
-  <div class="topline"></div>
-  <main class="page">
-    <div class="brand">ANCARAT · V3</div>
-    <h1>Image SKU Processor</h1>
-    <p class="subtitle">Tự động tìm SKU, đổi tên và gom ảnh sản phẩm vào một thư mục.</p>
-    <section class="panel" aria-labelledby="inputTitle">
-      <h2 id="inputTitle" class="panel-title">Chọn thư mục cần xử lý</h2>
-      <form id="workForm">
-        <div class="field">
-          <label for="source"><span class="num">1</span>Đường dẫn thư mục nguồn</label>
-          <input id="source" name="source" spellcheck="false" required
-                 placeholder="D:\ANH_SAN_PHAM" autocomplete="off">
-          <p class="hint">Tự động đi vào tất cả thư mục con và chỉ xử lý thư mục nhỏ nhất.</p>
-        </div>
-        <div class="field">
-          <label for="destination"><span class="num">2</span>Đường dẫn thư mục đích</label>
-          <input id="destination" name="destination" spellcheck="false" required
-                 placeholder="D:\ANH_DA_XU_LY" autocomplete="off">
-          <p class="hint">Tất cả ảnh được gom vào đây, giữ nguyên định dạng và chất lượng gốc.</p>
-        </div>
-        <div class="field">
-          <label for="skipPrefixes"><span class="num">3</span><span class="rule-label">Tiền tố tên ảnh cần đọc QR <span class="rule-tag">CÓ THỂ CHỈNH</span></span></label>
-          <input id="skipPrefixes" name="skipPrefixes" spellcheck="false" value="AMI"
-                 placeholder="AMI, ABC, TMP" autocomplete="off" maxlength="500">
-          <p class="hint">Ví dụ: <strong>AMI, ABC</strong>. Tên ảnh bắt đầu bằng những chữ này sẽ <strong>không được lấy làm SKU</strong>.
-            Nếu không có tên SKU hợp lệ khác trong nhóm, ứng dụng tự đọc QR. Ngăn cách bằng dấu phẩy; xóa hết nếu muốn tắt quy tắc.</p>
-        </div>
-        <div class="field">
-          <div class="opt-title"><span class="num">4</span>Chế độ đọc mã QR</div>
-          <label for="advancedQr" class="option">
-            <input type="checkbox" id="advancedQr" name="advancedQr" checked>
-            <span><strong>Quét QR nâng cao</strong> (khuyên bật)<br>
-              <span class="hint">Nếu đọc trực tiếp thất bại: tự xoay 4 hướng, chỉnh phối cảnh,
-              tăng tương phản và thử bộ giải mã dự phòng. Không chỉnh sửa ảnh nguồn.</span>
-            </span>
-          </label>
-        </div>
-        <button type="submit" class="action" id="startButton">
-          <span class="spin" aria-hidden="true"></span><span id="buttonText">BẮT ĐẦU XỬ LÝ</span>
-        </button>
-      </form>
-      <div class="safety">✓ Tên ảnh bắt đầu bằng tiền tố bỏ qua (mặc định <b>AMI</b>) sẽ không được xem là SKU.
-        Nội dung QR vẫn được kiểm tra bình thường. Không sửa, xóa hay di chuyển ảnh nguồn.</div>
-    </section>
-
-    <section class="result" id="result" aria-live="polite">
-      <div class="result-heading"><h2>Kết quả xử lý</h2><small id="output"></small></div>
-      <p id="message" class="message"></p>
-      <div class="stats">
-        <div class="stat"><div class="stat-number" id="total_groups">0</div><div class="stat-title">Thư mục có ảnh</div></div>
-        <div class="stat"><div class="stat-number" id="successful_groups">0</div><div class="stat-title">Thư mục thành công</div></div>
-        <div class="stat"><div class="stat-number" id="copied_images">0</div><div class="stat-title">Ảnh mới đã copy</div></div>
-        <div class="stat"><div class="stat-number" id="filename_groups">0</div><div class="stat-title">SKU từ tên file</div></div>
-        <div class="stat"><div class="stat-number" id="qr_groups">0</div><div class="stat-title">SKU từ mã QR</div></div>
-        <div class="stat"><div class="stat-number" id="error_groups">0</div><div class="stat-title">Thư mục bị lỗi</div></div>
-      </div>
-      <div id="errorbox" class="errorbox" hidden>
-        <h3>Danh sách lỗi cần kiểm tra</h3>
-        <ul id="errorlist"></ul>
-      </div>
-    </section>
-    <footer>Chạy trên máy tính của bạn · Không gửi ảnh lên Internet · Kết quả nằm trong thư mục đích</footer>
-  </main>
-  <script>
-    const form = document.getElementById('workForm');
-    const result = document.getElementById('result');
-    const button = document.getElementById('startButton');
-    const buttonText = document.getElementById('buttonText');
-    const message = document.getElementById('message');
-    const counts = ['total_groups','successful_groups','copied_images','filename_groups','qr_groups','error_groups'];
-    const errorbox = document.getElementById('errorbox');
-    const errorlist = document.getElementById('errorlist');
-    const skipPrefixes = document.getElementById('skipPrefixes');
-    const advancedQr = document.getElementById('advancedQr');
-    try {
-      const saved = localStorage.getItem('ancarat_skip_filename_prefixes');
-      if (saved !== null) skipPrefixes.value = saved;
-      const savedQr = localStorage.getItem('ancarat_advanced_qr');
-      if (savedQr !== null) advancedQr.checked = savedQr === 'true';
-    } catch (_) { /* Vẫn hoạt động nếu trình duyệt tắt lưu trữ. */ }
-    skipPrefixes.addEventListener('change', () => {
-      try { localStorage.setItem('ancarat_skip_filename_prefixes', skipPrefixes.value); } catch (_) {}
-    });
-    advancedQr.addEventListener('change', () => {
-      try { localStorage.setItem('ancarat_advanced_qr', String(advancedQr.checked)); } catch (_) {}
-    });
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const source = document.getElementById('source').value.trim();
-      const destination = document.getElementById('destination').value.trim();
-      const ignored_filename_prefixes = skipPrefixes.value.trim();
-      const advanced_qr = advancedQr.checked;
-      if (!source || !destination) return;
-      try {
-        localStorage.setItem('ancarat_skip_filename_prefixes', ignored_filename_prefixes);
-        localStorage.setItem('ancarat_advanced_qr', String(advanced_qr));
-      } catch (_) {}
-      button.disabled = true;
-      button.classList.add('busy');
-      buttonText.textContent = 'ĐANG XỬ LÝ...';
-      result.classList.remove('visible');
-      try {
-        const response = await fetch('/api/process', {
-          method: 'POST', headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({source, destination, ignored_filename_prefixes, advanced_qr})
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Không thực hiện được yêu cầu.');
-        result.classList.add('visible');
-        document.getElementById('output').textContent = data.output;
-        counts.forEach(id => document.getElementById(id).textContent =
-          (data[id] || 0).toLocaleString('vi-VN'));
-        if (data.errors && data.errors.length) {
-          message.className = 'message problem';
-          message.textContent = 'Đã hoàn tất các nhóm hợp lệ. Vui lòng kiểm tra những lỗi bên dưới.';
-        } else {
-          message.className = 'message';
-          message.textContent = `Hoàn tất. ${data.copied_images} ảnh mới đã được copy; ${data.skipped_images} ảnh đã xuất được bỏ qua khi chạy lại.`;
-        }
-        errorlist.replaceChildren();
-        (data.errors || []).forEach(item => {
-          const li = document.createElement('li');
-          const path = document.createElement('div');
-          const why = document.createElement('div');
-          path.className = 'path'; why.className = 'why';
-          path.textContent = item.folder; why.textContent = item.reason;
-          li.append(path, why); errorlist.append(li);
-        });
-        errorbox.hidden = !data.errors || data.errors.length === 0;
-      } catch (error) {
-        result.classList.add('visible');
-        counts.forEach(id => document.getElementById(id).textContent = '—');
-        document.getElementById('output').textContent = '';
-        message.className = 'message problem';
-        message.textContent = error.message || 'Đã xảy ra lỗi.';
-        errorbox.hidden = true;
-      } finally {
-        button.disabled = false;
-        button.classList.remove('busy');
-        buttonText.textContent = 'BẮT ĐẦU XỬ LÝ';
-      }
-    });
-  </script>
-</body>
-</html>
-"""
+PAGE_PATH = Path(__file__).with_name("index.html")
 
 
 class RequestHandler(BaseHTTPRequestHandler):
@@ -912,8 +801,11 @@ class RequestHandler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
     def _json(self, status, data):
-        self._send(status, json.dumps(data, ensure_ascii=False).encode("utf-8"),
-                   "application/json; charset=utf-8")
+        self._send(
+            status,
+            json.dumps(data, ensure_ascii=False).encode("utf-8"),
+            "application/json; charset=utf-8",
+        )
 
     def _is_local_request(self):
         """Protect the localhost file-processing service against DNS rebinding."""
@@ -928,7 +820,8 @@ class RequestHandler(BaseHTTPRequestHandler):
             return True  # Local CLI clients such as curl do not send Origin.
         port = self.server.server_port
         return origin.lower() in {
-            f"http://127.0.0.1:{port}", f"http://localhost:{port}"
+            f"http://127.0.0.1:{port}",
+            f"http://localhost:{port}",
         }
 
     def do_GET(self):
@@ -936,7 +829,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             self._json(403, {"error": "Chỉ cho phép truy cập qua localhost."})
             return
         if self.path in ("/", "/index.html"):
-            self._send(200, PAGE.encode("utf-8"), "text/html; charset=utf-8")
+            self._send(200, PAGE_PATH.read_bytes(), "text/html; charset=utf-8")
         else:
             self._json(404, {"error": "Không tìm thấy trang."})
 
@@ -944,9 +837,13 @@ class RequestHandler(BaseHTTPRequestHandler):
         if not self._is_local_request() or not self._is_allowed_origin():
             self._json(403, {"error": "Chỉ cho phép yêu cầu từ trang localhost."})
             return
-        content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+        content_type = (
+            self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+        )
         if content_type != "application/json":
-            self._json(415, {"error": "Yêu cầu phải sử dụng Content-Type: application/json."})
+            self._json(
+                415, {"error": "Yêu cầu phải sử dụng Content-Type: application/json."}
+            )
             return
         if self.path != "/api/process":
             self._json(404, {"error": "Không tìm thấy địa chỉ xử lý."})
@@ -968,7 +865,8 @@ class RequestHandler(BaseHTTPRequestHandler):
             return
         try:
             result = process_folders(
-                params.get("source"), params.get("destination"),
+                params.get("source"),
+                params.get("destination"),
                 params.get("ignored_filename_prefixes"),
                 params.get("advanced_qr", True),
             )
@@ -999,7 +897,7 @@ def main():
     if os.environ.get("SKU_APP_NO_BROWSER") != "1":
         threading.Timer(1, lambda: webbrowser.open(url)).start()
     try:
-        server.serve_forever(poll_interval=.3)
+        server.serve_forever(poll_interval=0.3)
     except KeyboardInterrupt:
         pass
     finally:

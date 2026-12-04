@@ -23,7 +23,9 @@ def write_img(path, color=(240, 240, 240)):
 
 def write_qr(path, text):
     """Generate offline QR data for testing; not a real ANCARAT product QR."""
-    code = qrcode.QRCode(box_size=12, border=4, error_correction=qrcode.constants.ERROR_CORRECT_M)
+    code = qrcode.QRCode(
+        box_size=12, border=4, error_correction=qrcode.constants.ERROR_CORRECT_M
+    )
     code.add_data(text)
     code.make(fit=True)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -31,16 +33,19 @@ def write_qr(path, text):
     return path
 
 
-@pytest.mark.parametrize("stem,expected", [
-    ("G3SMD00M0660038", ("G3SMD00M0660038", "exact")),
-    ("G3SMD00M0660038_final", ("G3SMD00M0660038", "decorated")),
-    ("G3SMD00M0660038 (copy)", ("G3SMD00M0660038", "decorated")),
-    ("TMV.C001C_hinhchinh", ("TMV.C001C", "decorated")),
-    ("MDTP.13", ("MDTP.13", "exact")),
-    ("VDD-01", ("VDD-01", "exact")),
-    ("IMG_001", None),
-    ("DSC_0001", None),
-])
+@pytest.mark.parametrize(
+    "stem,expected",
+    [
+        ("G3SMD00M0660038", ("G3SMD00M0660038", "exact")),
+        ("G3SMD00M0660038_final", ("G3SMD00M0660038", "decorated")),
+        ("G3SMD00M0660038 (copy)", ("G3SMD00M0660038", "decorated")),
+        ("TMV.C001C_hinhchinh", ("TMV.C001C", "decorated")),
+        ("MDTP.13", ("MDTP.13", "exact")),
+        ("VDD-01", ("VDD-01", "exact")),
+        ("IMG_001", None),
+        ("DSC_0001", None),
+    ],
+)
 def test_filename_sku(stem, expected):
     assert app.filename_sku(stem) == expected
 
@@ -52,13 +57,16 @@ def test_ignored_prefixes_and_invalid_value():
         app.ignored_prefixes("*INVALID*")
 
 
-@pytest.mark.parametrize("raw,sku", [
-    ("TMV.C001C.Data123", "TMV.C001C"),
-    ("MDTP.13.MoreData", "MDTP.13"),
-    ("G75D1ZTD1680009.PWH0000_PWH00004X224X24470", "G75D1ZTD1680009"),
-    ("VDD-01", "VDD-01"),
-    ("IMG_001", None),
-])
+@pytest.mark.parametrize(
+    "raw,sku",
+    [
+        ("TMV.C001C.Data123", "TMV.C001C"),
+        ("MDTP.13.MoreData", "MDTP.13"),
+        ("G75D1ZTD1680009.PWH0000_PWH00004X224X24470", "G75D1ZTD1680009"),
+        ("VDD-01", "VDD-01"),
+        ("IMG_001", None),
+    ],
+)
 def test_qr_sku(raw, sku):
     assert app.qr_sku(raw) == sku
 
@@ -114,7 +122,9 @@ def test_qr_filename_ami_and_advanced_decoder(tmp_path):
     assert result["qr_groups"] == 1, result["errors"]
     assert result["copied_images"] == 1, result["errors"]
     assert (output / "G75D1ZTD1680009 (1).png").exists()
-    assert (output / app.QR_TXT_NAME).read_text(encoding="utf-8-sig") == f"G75D1ZTD1680009|{value}\n"
+    assert (output / app.QR_TXT_NAME).read_text(
+        encoding="utf-8-sig"
+    ) == f"G75D1ZTD1680009|{value}\n"
 
 
 def test_changed_source_group_does_not_overwrite(tmp_path):
@@ -163,19 +173,46 @@ def request(server, method, path, body=None, headers=None):
 def test_http_root_and_block_non_json_post(web_server):
     code, body = request(web_server, "GET", "/")
     assert code == 200 and b"ANCARAT" in body
-    code, body = request(web_server, "POST", "/api/process", "{}", {"Content-Type": "text/plain"})
+    code, body = request(
+        web_server, "POST", "/api/process", "{}", {"Content-Type": "text/plain"}
+    )
     assert code == 415
     assert "application/json" in json.loads(body)["error"]
 
 
 def test_http_reject_external_origin_and_host(web_server):
     port = web_server.server_port
-    code, _ = request(web_server, "POST", "/api/process", "{}", {
-        "Host": f"127.0.0.1:{port}", "Content-Type": "application/json", "Origin": "https://attacker.example"
-    })
+    code, _ = request(
+        web_server,
+        "POST",
+        "/api/process",
+        "{}",
+        {
+            "Host": f"127.0.0.1:{port}",
+            "Content-Type": "application/json",
+            "Origin": "https://attacker.example",
+        },
+    )
     assert code == 403
     code, _ = request(web_server, "GET", "/", headers={"Host": "external.example"})
     assert code == 403
+
+
+@pytest.mark.parametrize("payload", ["{", '["not", "an", "object"]', " " * 16385])
+def test_http_rejects_bad_body_before_processing(web_server, monkeypatch, payload):
+    def reject_processing(*args, **kwargs):
+        pytest.fail("Invalid requests must never reach the file processor")
+
+    monkeypatch.setattr(app, "process_folders", reject_processing)
+    code, body = request(
+        web_server,
+        "POST",
+        "/api/process",
+        payload,
+        {"Content-Type": "application/json"},
+    )
+    assert code == 400
+    assert json.loads(body)["error"]
 
 
 def test_rotated_qr_is_decodable(tmp_path):
@@ -206,12 +243,22 @@ def test_existing_output_not_overwritten(tmp_path):
 def test_http_process_valid_request(web_server, tmp_path):
     source, output = tmp_path / "in", tmp_path / "out"
     write_img(source / "group" / "VDD-01.png")
-    payload = json.dumps({"source": str(source), "destination": str(output),
-                          "ignored_filename_prefixes": "AMI", "advanced_qr": True})
+    payload = json.dumps(
+        {
+            "source": str(source),
+            "destination": str(output),
+            "ignored_filename_prefixes": "AMI",
+            "advanced_qr": True,
+        }
+    )
     port = web_server.server_port
-    code, body = request(web_server, "POST", "/api/process", payload, {
-        "Content-Type": "application/json", "Origin": f"http://127.0.0.1:{port}"
-    })
+    code, body = request(
+        web_server,
+        "POST",
+        "/api/process",
+        payload,
+        {"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{port}"},
+    )
     response = json.loads(body)
     assert code == 200, response
     assert response["copied_images"] == 1
