@@ -110,7 +110,8 @@ Thư mục nguồn
 
 ```text
 ancarat-image-sku-processor/
-├── app.py                          # Backend, thuật toán, và UI local
+├── app.py                          # Backend và thuật toán
+├── index.html                      # Giao diện web chạy cục bộ
 ├── requirements.txt                # Phụ thuộc khi chạy
 ├── requirements-dev.txt            # Công cụ kiểm thử
 ├── CHAY_TREN_WINDOWS.bat           # Tạo venv, cài và chạy trên Windows
